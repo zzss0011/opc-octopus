@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "OPC ledger",
+    "description": "Adds the opc_status and opc_report tools for the local OPC spend ledger: today's cost, this month's total, the balance runway, and a markdown monthly report. It only reads .opc/ledger.json and .opc/config.json; it never uses the network or collects data."
+  }
+}
