@@ -1,6 +1,6 @@
 {
   "name": "opc-octopus",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "description": "Read-only OPC spend ledger for DeepSeek Harness: a composer-bottom bill chip, today's cost, month total, balance runway, and markdown monthly reports.",
   "type": "module",
   "license": "Apache-2.0",
