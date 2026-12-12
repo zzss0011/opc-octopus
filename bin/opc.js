@@ -11,20 +11,24 @@ import path from 'node:path';
 import process from 'node:process';
 
 import { loadLedger, saveLedger, emptyLedger } from '../src/ledger.js';
-import { emptyConfig, loadConfig, saveConfig, DEFAULT_CONFIG_FILE, DEFAULT_LEDGER_FILE } from '../src/config.js';
+import { emptyConfig, loadConfig, saveConfig, DEFAULT_CONFIG_FILE, DEFAULT_LEDGER_FILE, attribute } from '../src/config.js';
 import { renderReport } from '../src/report.js';
 import { status, formatStatus } from '../src/status.js';
 import { importDshLedger, verify } from '../src/import-dsh.js';
+import { parseInvoice, reconcile, reconcileSummary } from '../src/reconcile.js';
+import { parseLedgerCsv, mergeRows } from '../src/import-csv.js';
 
-const VERSION = '0.1.0';
+const VERSION = '0.2.0';
 
 const HELP = `opc ${VERSION} —— 一人公司的 AI 账本
 
 用法：
   opc init                          初始化（生成 ${DEFAULT_CONFIG_FILE}）
   opc import --from <ledger.json>   从 DSH 工作台导入账本（--anon 匿名化会话 ID）
-  opc report [--month 2026-12]      生成月报（--out <file> 写到文件）
+  opc import --csv <bill.csv>       从任意 CSV 导入（列：date,product,cost,…）
+  opc report [--month 2026-12]      生成月报（--out <file>；--verbose 显示真实会话 ID）
   opc status [--today 2026-12-12]   今天花了多少、还剩多少天
+  opc reconcile --invoice <bill.csv> 账本 vs 供应商账单，逐日逐线找差异
   opc budget --monthly 300 --daily-warn 20   设止损线
   opc attrib --session <id> --product <key>  手动归因一条会话（key 见配置里的产品线）
 
@@ -102,6 +106,19 @@ const commands = {
 
   import({ flags }) {
     const p = paths(flags);
+    if (flags.csv) {
+      const rows = parseLedgerCsv(fs.readFileSync(path.resolve(flags.csv), 'utf8'));
+      const config = ensureConfig(p.config);
+      if (!fs.existsSync(p.config)) saveConfig(p.config, config);
+      const base = fs.existsSync(p.ledger) ? loadLedger(p.ledger) : emptyLedger();
+      const { ledger, added, updated } = mergeRows(base, rows, s => attribute(config, s));
+      if (flags.balance) ledger.balance = { amount: Number(flags.balance), date: flags['balance-date'] || todayStr() };
+      saveLedger(p.ledger, ledger);
+      const dates = Object.keys(ledger.days).sort();
+      console.log(`已从 CSV 导入 ${rows.length} 行（新增 ${added} / 累加 ${updated}）→ ${p.ledger}`);
+      console.log(`账本覆盖 ${dates.length} 天（${dates[0]} 至 ${dates[dates.length - 1]}）`);
+      return;
+    }
     const from = need(flags, 'from', '例如 opc import --from C:\\Users\\me\\.dsh\\storages\\cost-meter\\ledger.json');
     const dsh = JSON.parse(fs.readFileSync(from, 'utf8'));
     const config = ensureConfig(p.config);
@@ -126,7 +143,11 @@ const commands = {
     const p = paths(flags);
     const ledger = loadLedger(p.ledger);
     const config = loadConfig(p.config);
-    const md = renderReport({ ledger, config, month: flags.month, lang: flags.lang === 'en' ? 'en' : 'zh' });
+    const md = renderReport({
+      ledger, config, month: flags.month,
+      lang: flags.lang === 'en' ? 'en' : 'zh',
+      verbose: Boolean(flags.verbose),
+    });
     if (flags.out) {
       fs.writeFileSync(path.resolve(flags.out), md, 'utf8');
       console.log(`已写入 ${flags.out}`);
@@ -141,6 +162,32 @@ const commands = {
     const config = loadConfig(p.config);
     const today = flags.today || todayStr();
     console.log(formatStatus(status({ ledger, config, today, month: flags.month, lang: flags.lang === 'en' ? 'en' : 'zh' })));
+  },
+
+  reconcile({ flags }) {
+    const p = paths(flags);
+    const ledger = loadLedger(p.ledger);
+    const invoiceFile = need(flags, 'invoice', '例如 opc reconcile --invoice 账单.csv');
+    const rows = parseInvoice(fs.readFileSync(path.resolve(invoiceFile), 'utf8'));
+    const result = reconcile(ledger, rows, { month: flags.month });
+    console.log(reconcileSummary(result));
+    console.log('');
+    for (const c of result.checks) console.log(`${c.ok ? '✓' : '✗'} ${c.name}：${c.detail}`);
+    if (!result.balanced) {
+      const bad = result.byProduct.filter(x => Math.abs(x.diff) > result.allowed);
+      if (bad.length) {
+        console.log('');
+        console.log('产品线差异：');
+        for (const x of bad) console.log(`  ${x.product}  账本 ¥${x.ledger.toFixed(2)}  账单 ¥${x.invoice.toFixed(2)}  差 ¥${x.diff.toFixed(2)}`);
+      }
+      const badDays = result.byDate.filter(x => !x.ok);
+      if (badDays.length) {
+        console.log('');
+        console.log('逐日差异：');
+        for (const x of badDays.slice(0, 10)) console.log(`  ${x.date}  账本 ¥${x.ledger.toFixed(2)}  账单 ¥${x.invoice.toFixed(2)}  差 ¥${x.diff.toFixed(2)}`);
+      }
+      process.exitCode = 1;
+    }
   },
 
   budget({ flags }) {
