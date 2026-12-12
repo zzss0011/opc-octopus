@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "OPC 账本",
+    "description": "提供 opc_status 与 opc_report 两个工具，读取本地 OPC 账本：今天花费、本月累计、余额可用天数，并生成 markdown 月报。仅读取 .opc/ledger.json 与 .opc/config.json，不联网、不收集数据。"
+  }
+}
