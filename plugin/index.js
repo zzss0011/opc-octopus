@@ -1,17 +1,20 @@
 /**
  * opc-octopus — DeepSeek Harness Host plugin (Host-only bundle).
  *
- * Exposes the local OPC ledger as two read-only tools:
+ * v0.2 exposes the local OPC ledger three ways:
  *
  *   opc_status — today's spend, this month's total, balance runway and warnings
  *   opc_report — the monthly markdown report
+ *   GET /plugins/opc/status  — the same snapshot as JSON, for the client widget
+ *   GET /plugins/opc/report  — the monthly markdown report over HTTP
  *
  * The plugin reads exactly two files from a project directory:
  *
  *   .opc/ledger.json   written by `opc import`
  *   .opc/config.json   written by `opc init`
  *
- * It never opens a socket, never writes a file and never collects telemetry.
+ * It never writes a file and never collects telemetry. The HTTP routes are
+ * registered only when a web carrier is present, and answer read-only JSON.
  * Every failure is turned into a readable Chinese message; `execute` never throws.
  *
  * The core library lives one level up in this repository (`../src/index.js`).
@@ -78,6 +81,19 @@ export function apply(ctx) {
       ctx.tools.register(createStatusTool(ctx)),
       ctx.tools.register(createReportTool(ctx)),
     ];
+    const webServer = typeof ctx.get === 'function' ? ctx.get('webServer') : undefined;
+    if (webServer && typeof webServer.register === 'function') {
+      disposers.push(webServer.register({
+        kind: 'exact',
+        path: '/plugins/opc/status',
+        resource: createStatusResource(ctx),
+      }));
+      disposers.push(webServer.register({
+        kind: 'exact',
+        path: '/plugins/opc/report',
+        resource: createReportResource(ctx),
+      }));
+    }
     return () => {
       for (const dispose of disposers) {
         try {
@@ -88,6 +104,98 @@ export function apply(ctx) {
       }
     };
   });
+}
+
+/** The project directory used by the HTTP routes: `?dir=` or the process cwd. */
+function routeDirectory(url) {
+  const raw = url.searchParams.get('dir');
+  if (raw) {
+    const expanded = expandHome(raw);
+    return path.isAbsolute(expanded) ? path.normalize(expanded) : path.resolve(process.cwd(), expanded);
+  }
+  return process.cwd();
+}
+
+function json(body, status = 200) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' },
+  });
+}
+
+/** GET /plugins/opc/status → the same snapshot as opc_status, as JSON. */
+function createStatusResource(ctx) {
+  return async function statusResource(request) {
+    try {
+      const url = new URL(request.url, 'http://localhost');
+      const loaded = await corePromise;
+      if (!loaded.core) return json({ ok: false, error: missingCoreMessage(loaded.failures) }, 500);
+
+      const root = routeDirectory(url);
+      const paths = ledgerPaths(root);
+      if (!existsSync(paths.ledger) || !existsSync(paths.config)) {
+        return json({
+          ok: false,
+          error: missingFilesMessage(paths) || '没有找到 .opc/ 账本',
+          files: { ledger: existsSync(paths.ledger), config: existsSync(paths.config) },
+          root,
+        }, 404);
+      }
+      const ledger = loaded.core.loadLedger(paths.ledger);
+      const config = loaded.core.loadConfig(paths.config);
+      const snapshot = loaded.core.status({ ledger, config, today: localDate() });
+      return json({
+        ok: true,
+        root,
+        updatedAt: new Date().toISOString(),
+        today: snapshot.date,
+        month: snapshot.month,
+        todayCost: snapshot.todayCost,
+        todayCalls: snapshot.todayCalls,
+        monthCost: snapshot.monthCost,
+        monthlyCap: snapshot.monthlyCap,
+        balance: snapshot.balance,
+        daysLeft: snapshot.daysLeft,
+        avgDayCost: snapshot.avgDayCost,
+        warnings: snapshot.warnings,
+        products: snapshot.products.map(p => ({
+          product: p.product,
+          label: p.label,
+          labelEn: p.labelEn,
+          cost: p.cost,
+          calls: p.calls,
+        })),
+      });
+    } catch (error) {
+      return json({ ok: false, error: `读取 OPC 账本失败：${describeError(error)}` }, 500);
+    }
+  };
+}
+
+/** GET /plugins/opc/report?month=YYYY-MM&lang=zh|en → markdown. */
+function createReportResource(ctx) {
+  return async function reportResource(request) {
+    try {
+      const url = new URL(request.url, 'http://localhost');
+      const loaded = await corePromise;
+      if (!loaded.core) {
+        return new Response(missingCoreMessage(loaded.failures), { status: 500, headers: { 'content-type': 'text/plain; charset=utf-8' } });
+      }
+      const root = routeDirectory(url);
+      const paths = ledgerPaths(root);
+      const missing = missingFilesMessage(paths);
+      if (missing) return new Response(missing, { status: 404, headers: { 'content-type': 'text/plain; charset=utf-8' } });
+
+      const month = url.searchParams.get('month') || undefined;
+      const lang = url.searchParams.get('lang') === 'en' ? 'en' : 'zh';
+      const ledger = loaded.core.loadLedger(paths.ledger);
+      const config = loaded.core.loadConfig(paths.config);
+      const markdown = loaded.core.renderReport({ ledger, config, month, lang });
+      return new Response(markdown, { status: 200, headers: { 'content-type': 'text/markdown; charset=utf-8', 'cache-control': 'no-store' } });
+    } catch (error) {
+      return new Response(`生成 OPC 月报失败：${describeError(error)}`, { status: 500, headers: { 'content-type': 'text/plain; charset=utf-8' } });
+    }
+  };
 }
 
 function createStatusTool(ctx) {
