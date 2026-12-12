@@ -1,0 +1,6 @@
+# DSH bundle patch: inserts the opc-octopus Host plugin entry.
+# `name` must equal the package name in package.json.
+- insert:
+    - id: opc-octopus
+      name: opc-octopus
+      config: {}
