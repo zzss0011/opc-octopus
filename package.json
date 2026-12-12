@@ -1,6 +1,6 @@
 {
   "name": "opc-octopus",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "description": "OPC 八爪鱼 · 一人公司的 AI 账本：每一次调用都值钱、都归到产品线、都有上限",
   "type": "module",
   "bin": { "opc": "./bin/opc.js" },
