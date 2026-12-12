@@ -7,8 +7,7 @@
 
 import { aggregate, daysLeft } from './ledger.js';
 import { productMeta } from './config.js';
-
-const money = n => `¥${n.toFixed(2)}`;
+import { fmtMoney as money, fmtDays } from './report.js';
 
 /**
  * @param {{ledger: object, config: object, today: string, month?: string, lang?: 'zh'|'en'}} args
@@ -39,7 +38,7 @@ export function status({ ledger, config, today, month, lang = 'zh' }) {
       : `今天 ${money(todayCost)}，超过单日提醒线 ${money(dailyWarn)}`);
   }
   if (left != null && left < 7) {
-    warnings.push(en ? `Only ${left.toFixed(1)} days of runway left — top up` : `余额只够 ${left.toFixed(1)} 天，该充值了`);
+    warnings.push(en ? `Only ${fmtDays(left)} days of runway left — top up` : `余额只够 ${fmtDays(left)} 天，该充值了`);
   }
 
   const todayByProduct = {};
@@ -78,7 +77,7 @@ export function formatStatus(s) {
   const capText = s.monthlyCap != null ? (en ? ` / cap ${money(s.monthlyCap)}` : ` / 上限 ${money(s.monthlyCap)}`) : '';
   lines.push(en ? `This month ${s.month}: ${money(s.monthCost)}${capText}` : `本月 ${s.month}：${money(s.monthCost)}${capText}`);
   if (s.balance != null) {
-    const days = s.daysLeft != null ? (en ? `, about ${s.daysLeft.toFixed(0)} days` : `，约 ${s.daysLeft.toFixed(0)} 天`) : '';
+    const days = s.daysLeft != null ? (en ? `, about ${fmtDays(s.daysLeft)} days` : `，约 ${fmtDays(s.daysLeft)} 天`) : '';
     lines.push(en ? `Balance ${money(s.balance)}${days}` : `余额 ${money(s.balance)}${days}`);
   }
   for (const w of s.warnings) lines.push(`⚠ ${w}`);
