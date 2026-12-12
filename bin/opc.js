@@ -7,6 +7,7 @@
  */
 
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import process from 'node:process';
 
@@ -19,6 +20,11 @@ import { parseInvoice, reconcile, reconcileSummary } from '../src/reconcile.js';
 import { parseLedgerCsv, mergeRows } from '../src/import-csv.js';
 
 const VERSION = '0.2.0';
+
+/** The DSH cost meter's ledger, the join point where real numbers come from. */
+function defaultDshLedger() {
+  return path.join(os.homedir(), '.dsh', 'storages', 'cost-meter', 'ledger.json');
+}
 
 const HELP = `opc ${VERSION} —— 一人公司的 AI 账本
 
@@ -93,15 +99,28 @@ const commands = {
       saveConfig(p.config, emptyConfig());
       console.log(`已创建 ${path.relative(p.dir, p.config) || p.config}`);
     }
-    if (!fs.existsSync(p.ledger)) {
+    const from = flags.from || (flags['no-import'] ? '' : defaultDshLedger());
+    if (from && fs.existsSync(from)) {
+      const config = loadConfig(p.config);
+      const dsh = JSON.parse(fs.readFileSync(from, 'utf8'));
+      const ledger = importDshLedger(dsh, config, {});
+      saveLedger(p.ledger, ledger);
+      const dates = Object.keys(ledger.days).sort();
+      const total = Object.values(ledger.days).reduce((sum, day) => sum + (day.cost || 0), 0);
+      console.log(
+        `已从本机 DSH 账本导入真实调用：${dates.length} 天（${dates[0]} 至 ${dates[dates.length - 1]}），合计 ¥${total.toFixed(2)}`,
+      );
+    } else if (!fs.existsSync(p.ledger)) {
       saveLedger(p.ledger, emptyLedger());
-      console.log(`已创建 ${path.relative(p.dir, p.ledger) || p.ledger}`);
+      console.log(`已创建 ${path.relative(p.dir, p.ledger) || p.ledger}（空账本）`);
     }
     console.log(`
 下一步：
-  1. opc import --from <DSH账本.json>   把工作台的调用导进来
-  2. 打开配置，给产品线起名、标出哪些是一次性投入
-  3. opc report                        生成第一份月报`);
+  1. opc status                        今天花了多少（5 秒）
+  2. 打开 .opc/config.json，给产品线起名、标出哪些是一次性投入
+  3. opc report                        生成第一份月报
+
+没有自动导到？手动指定：opc init --from <DSH账本.json>；只想要空账本：opc init --no-import`);
   },
 
   import({ flags }) {
