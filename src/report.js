@@ -319,8 +319,8 @@ export function renderReport({ ledger, config, month, lang = 'zh', today = null,
   // 5
   out.push(t.sec5, '');
   const lines = [];
-  lines.push(`- ${t.cap}：${v.cap ? fmtMoney(v.cap) : '—'}${v.cap ? `，${en ? 'used' : '已用'} ${fmtPct(agg.totals.cost / v.cap)}` : ''}`);
-  lines.push(`- ${t.dailyWarn}：${v.warn ? fmtMoney(v.warn) : '—'}${v.warn ? `，${en ? 'current' : '当前'} ${fmtMoney(agg.avgDayCost)}` : ''}`);
+  lines.push(`- ${t.cap}：${v.cap ? fmtMoney(v.cap) : (en ? 'not set' : '未设置')}${v.cap ? `，${en ? 'used' : '已用'} ${fmtPct(agg.totals.cost / v.cap)}` : ''}`);
+  lines.push(`- ${t.dailyWarn}：${v.warn ? fmtMoney(v.warn) : (en ? 'not set' : '未设置')}${v.warn ? `，${en ? 'current' : '当前'} ${fmtMoney(agg.avgDayCost)}` : ''}`);
   lines.push(`- ${t.balance}：${v.ledger.balance?.amount != null ? fmtMoney(v.ledger.balance.amount) : (en ? 'not set' : '未填')}`);
   out.push(...lines, '');
 
