@@ -16,7 +16,8 @@ export function emptyConfig() {
   return {
     version: CONFIG_VERSION,
     currency: 'CNY',
-    budget: { monthlyCap: 300, dailyWarn: 20 },
+    // No invented targets: a cap comes from the person paying, not from a default.
+    budget: { monthlyCap: null, dailyWarn: null },
     products: {
       unassigned: { label: '未归类', class: 'recurring', note: '还没归到产品线的调用' },
     },
