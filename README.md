@@ -104,14 +104,14 @@ bash scripts/demo.sh
 
 **有：**
 
-- 可运行的 v0.1：账本读写、聚合、双语月报、状态屏、CLI、20 个测试
+- 可运行的 v0.2：账本读写、聚合、双语月报、状态屏、对账、CSV 导入、CLI、37 个测试
 - 脱敏样例：`examples/sample-ledger.json` + `examples/sample-config.json` + 两封加密样月报
-- DeepSeek Harness 插件：把 `opc_status` / `opc_report` 变成聊天里的两个工具（`plugin/`）
+- DeepSeek Harness 插件：输入框下方常驻账单条（点开看产品线排行）+ `opc_status` / `opc_report` 两个工具（`plugin/`）
 - 方法论与语义约定：[`docs/01-why-accounting.md`](docs/01-why-accounting.md)、[`docs/02-semconv.md`](docs/02-semconv.md)
 
 **没有（别被这个 README 骗了）：**
 
-- 没有 Web 界面、没有多用户、没有企业权限体系。
+- 没有独立的 Web 界面（只有输入框下方那一行账单，以及命令行）、没有多用户、没有企业权限体系。
 - 不会拦你的请求、不做网关、不做限流——它是**账本**，不是引擎。你的请求该走哪走哪。
 - 没有收入/毛利的自动采集（第一期靠手工填一行）。
 - 没有云同步：数据只在本机。
@@ -128,8 +128,8 @@ LiteLLM / Kong / Higress 这类是**引擎**：它们替你转发请求，顺手
 
 | 版本 | 内容 | 状态 |
 |---|---|---|
-| v0.1 | 内核 + CLI + 测试 + 脱敏样例 + 双语月报 + DSH 插件 | 当前 |
-| v0.2 | 更多账单格式、provider 价格表自动更新、对账（台账 vs 供应商账单） | 计划 |
+| v0.1 | 内核 + CLI + 测试 + 脱敏样例 + 双语月报 + DSH 插件 | 已发布 |
+| v0.2 | 对账（台账 vs 供应商账单）、CSV 导入、决策规则、输入框下方账单条 | 当前 |
 | v0.3 | 收入侧：一行 CSV 接月度收入，自动算毛利与「成本增速 / 收入增速」 | 计划 |
 | v0.4 | 团队版：一人一 key、周报、上限 | 待验证 |
 | v1.0 | 语义约定 v1 + 一致性测试套件 | 待验证 |
@@ -247,14 +247,14 @@ It records *which day, which product line, how much*. **No API keys, no prompts,
 
 **Exists:**
 
-- Runnable v0.1: ledger read/write, aggregation, bilingual monthly letter, status screen, CLI, 20 tests
+- Runnable v0.2: ledger read/write, aggregation, bilingual monthly letter, status screen, reconciliation, CSV import, CLI, 37 tests
 - Anonymised sample data: `examples/sample-ledger.json`, `examples/sample-config.json`, two generated letters
-- A DeepSeek Harness plugin that exposes `opc_status` / `opc_report` as chat tools (`plugin/`)
+- A DeepSeek Harness plugin with an always-visible bill chip under the composer (expandable) plus `opc_status` / `opc_report` tools (`plugin/`)
 - Methodology and semantics: [`docs/01-why-accounting.md`](docs/01-why-accounting.md), [`docs/02-semconv.md`](docs/02-semconv.md)
 
 **Doesn't exist (don't be fooled by this README):**
 
-- No web UI, no multi-user, no enterprise permission model.
+- No standalone web UI (just the composer-bottom chip and the CLI), no multi-user, no enterprise permission model.
 - It does not proxy, route or rate-limit your requests. This is a **ledger**, not a gateway.
 - No automatic revenue/margin collection yet (v0.3 will take one CSV row).
 - No cloud sync: data is local only.
@@ -271,8 +271,8 @@ They compose — an engine's own ledger can feed Octopus to produce a human-read
 
 | Version | Content | Status |
 |---|---|---|
-| v0.1 | Core + CLI + tests + anonymised samples + bilingual letter + DSH plugin | current |
-| v0.2 | More ledger formats, auto-updated provider price tables, reconciliation (ledger vs provider invoice) | planned |
+| v0.1 | Core + CLI + tests + anonymised samples + bilingual letter + DSH plugin | released |
+| v0.2 | Reconciliation (ledger vs provider invoice), CSV import, decision rules, composer-bottom bill chip | current |
 | v0.3 | Revenue side: one CSV row per month → gross margin and cost-growth / revenue-growth ratio | planned |
 | v0.4 | Team edition: per-person keys, weekly reports, caps | to be validated |
 | v1.0 | Semconv v1 + conformance test kit | to be validated |
