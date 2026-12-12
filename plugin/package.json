@@ -1,0 +1,37 @@
+{
+  "name": "opc-octopus",
+  "version": "0.1.0",
+  "description": "Read-only OPC spend ledger tools for DeepSeek Harness: today's cost, month total, balance runway, and markdown monthly reports.",
+  "type": "module",
+  "license": "Apache-2.0",
+  "exports": {
+    ".": "./index.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "index.js",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "icon.svg",
+    "README.md",
+    "demo"
+  ],
+  "keywords": [
+    "deepseek-harness",
+    "dsh",
+    "dsh-plugin",
+    "opc",
+    "ledger",
+    "token-cost",
+    "billing"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  }
+}
