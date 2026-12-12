@@ -14,19 +14,19 @@ const config = loadConfig(path.join(here, '..', 'examples', 'sample-config.json'
 
 test('月报（中文）：包含总额、产品线、附录', () => {
   const md = renderReport({ ledger, config, month: '2026-12' });
-  assert.match(md, /^# 你的 AI 账本/);
+  assert.match(md, /^# 2026-12 的账/);
   assert.ok(md.includes('¥32.82'));
   assert.ok(md.includes('系统接管'));
-  assert.ok(md.includes('## 附录'));
+  assert.ok(md.includes('## 附录：口径与假设'));
   assert.ok(md.includes('一次性'));
 });
 
 test('月报（英文）：同一份数字，措辞不同', () => {
   const md = renderReport({ ledger, config, month: '2026-12', lang: 'en' });
-  assert.match(md, /^# Your AI ledger/);
+  assert.match(md, /^# The ledger for 2026-12/);
   assert.ok(md.includes('¥32.82'));
   assert.ok(md.includes('System takeover'));
-  assert.ok(md.includes('## Appendix'));
+  assert.ok(md.includes('## Appendix: definitions and assumptions'));
   assert.ok(!md.includes('系统接管'));
 });
 
@@ -67,4 +67,35 @@ test('status 文本中英不同', () => {
   const en = formatStatus(status({ ledger, config, today: '2026-12-12', lang: 'en' }));
   assert.ok(zh.includes('今天'));
   assert.ok(en.includes('today'));
+});
+
+test('v0.2：报里默认不出现真实会话 ID，--verbose 才出现', () => {
+  const plain = renderReport({ ledger, config, month: '2026-12' });
+  assert.ok(plain.includes('S01'));
+  assert.ok(!plain.includes('session-'));
+  const verbose = renderReport({ ledger, config, month: '2026-12', verbose: true });
+  assert.ok(verbose.includes('S01 ='));
+});
+
+test('v0.2：低于 ¥1 的金额不外推月化', () => {
+  const tiny = {
+    version: 1,
+    currency: 'CNY',
+    balance: null,
+    days: {
+      '2026-12-01': { date: '2026-12-01', cost: 0.3, calls: 3, input: 10, output: 5, cacheRead: 0, sessions: [{ id: 'x', product: 'unassigned', cost: 0.3, calls: 3 }] },
+      '2026-12-02': { date: '2026-12-02', cost: 0.3, calls: 3, input: 10, output: 5, cacheRead: 0, sessions: [{ id: 'x', product: 'unassigned', cost: 0.3, calls: 3 }] },
+      '2026-12-03': { date: '2026-12-03', cost: 0.3, calls: 3, input: 10, output: 5, cacheRead: 0, sessions: [{ id: 'x', product: 'unassigned', cost: 0.3, calls: 3 }] },
+    },
+  };
+  const md = renderReport({ ledger: tiny, config, month: '2026-12' });
+  assert.ok(md.includes('< ¥1'));
+  assert.ok(!md.includes('约 ¥9'));
+});
+
+test('v0.2：决策规则三行齐全', () => {
+  const md = renderReport({ ledger, config, month: '2026-12' });
+  assert.ok(md.includes('接管'));
+  assert.ok(md.includes('日常'));
+  assert.ok(md.includes('余额'));
 });
