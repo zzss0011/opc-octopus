@@ -23,7 +23,7 @@
  * own package name, the loader falls back to the `opc-octopus` package.
  */
 
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
@@ -75,45 +75,98 @@ const TEXT_OUTPUT = Object.freeze({
  */
 const corePromise = loadCore();
 
+/** Dispose one registration, ignoring a registration its context already removed. */
+function disposeAll(disposable) {
+  if (typeof disposable !== 'function') return;
+  try {
+    disposable();
+  } catch {
+    // The owning context already disposed it.
+  }
+}
+
 export function apply(ctx) {
-  return ctx.effect(() => {
+  const toolsEffect = ctx.effect(() => {
     const disposers = [
       ctx.tools.register(createStatusTool(ctx)),
       ctx.tools.register(createReportTool(ctx)),
     ];
-    const webServer = typeof ctx.get === 'function' ? ctx.get('webServer') : undefined;
-    if (webServer && typeof webServer.register === 'function') {
-      disposers.push(webServer.register({
-        kind: 'exact',
-        path: '/plugins/opc/status',
-        resource: createStatusResource(ctx),
-      }));
-      disposers.push(webServer.register({
-        kind: 'exact',
-        path: '/plugins/opc/report',
-        resource: createReportResource(ctx),
-      }));
-    }
     return () => {
-      for (const dispose of disposers) {
-        try {
-          dispose();
-        } catch {
-          // The registration was already disposed by the owning context.
-        }
-      }
+      for (const dispose of disposers) disposeAll(dispose);
     };
   });
+  // Wait for the web carrier instead of probing once: a row composed ahead of
+  // the server saw `undefined` here and answered 404 for the whole session.
+  const routesEffect = ctx.inject(['webServer'], (routeCtx) => {
+    const disposers = [
+      routeCtx.webServer.register({
+        kind: 'exact',
+        path: '/plugins/opc/status',
+        // Loopback-only, read-only, and anonymous on purpose: the page may be
+        // served by a different window (desktop vs browser) whose cookie the
+        // fetch does not carry. Never exposes anything but the numbers below.
+        auth: 'anonymous',
+        resource: createStatusResource(routeCtx),
+      }),
+      routeCtx.webServer.register({
+        kind: 'exact',
+        path: '/plugins/opc/report',
+        auth: 'anonymous',
+        resource: createReportResource(routeCtx),
+      }),
+    ];
+    return () => {
+      for (const dispose of disposers) disposeAll(dispose);
+    };
+  });
+  return () => {
+    disposeAll(toolsEffect);
+    disposeAll(routesEffect);
+  };
 }
 
-/** The project directory used by the HTTP routes: `?dir=` or the process cwd. */
-function routeDirectory(url) {
+/**
+ * The project directory used by the HTTP routes: `?dir=` when given, otherwise the
+ * Host default working directory (the same one tools resolve to), then the process cwd.
+ * The browser fetch carries no session, so it cannot use the per-session directory;
+ * `workingDirectory.defaultDirectory` is the closest stable answer.
+ */
+function routeDirectory(url, ctx) {
   const raw = url.searchParams.get('dir');
   if (raw) {
     const expanded = expandHome(raw);
     return path.isAbsolute(expanded) ? path.normalize(expanded) : path.resolve(process.cwd(), expanded);
   }
+  // The session that asked last wins: its directory is where `.opc` really is.
+  if (lastProjectDir) return lastProjectDir;
+  const recent = recentSessionDirectory(ctx);
+  if (recent) return recent;
+  const workingDirectory = ctx && typeof ctx.get === 'function' ? ctx.get('workingDirectory') : undefined;
+  if (workingDirectory && typeof workingDirectory.defaultDirectory === 'string' && workingDirectory.defaultDirectory) {
+    return workingDirectory.defaultDirectory;
+  }
   return process.cwd();
+}
+
+/**
+ * The project directory of the newest live session that actually holds a
+ * ledger. The desktop app's default directory is the profile directory, so
+ * without this the route reports a missing ledger for every project.
+ */
+function recentSessionDirectory(ctx) {
+  try {
+    const sessions = typeof ctx.get === 'function' ? ctx.get('sessions') : undefined;
+    if (!sessions || typeof sessions.list !== 'function') return '';
+    const live = sessions.list();
+    for (let index = live.length - 1; index >= 0; index -= 1) {
+      const session = live[index];
+      const cwd = session && (session.header ? session.header.cwd : session.cwd);
+      if (typeof cwd === 'string' && cwd && existsSync(path.join(cwd, '.opc', 'ledger.json'))) return cwd;
+    }
+  } catch {
+    // A missing or unavailable session store keeps the previous fallbacks.
+  }
+  return '';
 }
 
 function json(body, status = 200) {
@@ -131,7 +184,7 @@ function createStatusResource(ctx) {
       const loaded = await corePromise;
       if (!loaded.core) return json({ ok: false, error: missingCoreMessage(loaded.failures) }, 500);
 
-      const root = routeDirectory(url);
+      const root = routeDirectory(url, ctx);
       const paths = ledgerPaths(root);
       if (!existsSync(paths.ledger) || !existsSync(paths.config)) {
         return json({
@@ -181,7 +234,7 @@ function createReportResource(ctx) {
       if (!loaded.core) {
         return new Response(missingCoreMessage(loaded.failures), { status: 500, headers: { 'content-type': 'text/plain; charset=utf-8' } });
       }
-      const root = routeDirectory(url);
+      const root = routeDirectory(url, ctx);
       const paths = ledgerPaths(root);
       const missing = missingFilesMessage(paths);
       if (missing) return new Response(missing, { status: 404, headers: { 'content-type': 'text/plain; charset=utf-8' } });
@@ -298,8 +351,11 @@ function missingCoreMessage(failures) {
   const detail = failures && failures.length ? failures.join('；') : '未知原因';
   return (
     `找不到 opc-octopus 核心库：${detail}\n` +
-    '请从 opc-octopus 仓库的 plugin/ 目录安装本插件（本地目录安装会链接整个 checkout），' +
-    `或先把 ${PLUGIN_PACKAGE} 安装为依赖。`
+    '本插件只读这些文件，核心库有两种来源：\n' +
+    '  1) 从仓库安装（推荐）：让插件目录链接到 checkout，例如 `dsh plugin add link:<仓库>/plugin`；' +
+    '直接复制一份 plugin/ 到别处会导致 ../src/index.js 失效。\n' +
+    '  2) 从 npm 安装：`dsh plugin add opc-octopus-dsh` 会把核心库 ' + PLUGIN_PACKAGE +
+    ' 作为依赖装上，插件按包名导入。'
   );
 }
 
@@ -309,11 +365,7 @@ async function loadCore() {
     label: '仓库内 ../src/index.js',
     spec: new URL('../src/index.js', import.meta.url).href,
   });
-  // A package's own name resolves to itself, so this fallback only makes sense
-  // when the plugin is published under a different package name.
-  if (readOwnPackageName() !== PLUGIN_PACKAGE) {
-    attempts.push({ label: `已安装的 ${PLUGIN_PACKAGE} 包`, spec: PLUGIN_PACKAGE });
-  }
+  attempts.push({ label: `已安装的 ${PLUGIN_PACKAGE} 包`, spec: PLUGIN_PACKAGE });
 
   const failures = [];
   for (const attempt of attempts) {
@@ -331,22 +383,27 @@ async function loadCore() {
   return { core: null, failures };
 }
 
-function readOwnPackageName() {
-  try {
-    const manifest = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8'));
-    return typeof manifest.name === 'string' ? manifest.name : null;
-  } catch {
-    return null;
-  }
-}
+/**
+ * The last directory a tool resolved. The HTTP routes have no session, so they
+ * read the ledger of the session that asked last instead of guessing a default
+ * that is wrong for the desktop app (its default directory is the profile dir).
+ */
+let lastProjectDir = '';
 
 /** Resolve an explicit or session directory; absolute dirs never touch the session service. */
 async function resolveProjectDir(rawDir, ctx, exec) {
   const dir = typeof rawDir === 'string' ? rawDir.trim() : '';
-  if (!dir) return sessionDirectory(ctx, exec);
-  const expanded = expandHome(dir);
-  if (path.isAbsolute(expanded)) return path.normalize(expanded);
-  return path.resolve(await sessionDirectory(ctx, exec), expanded);
+  let resolved;
+  if (!dir) {
+    resolved = await sessionDirectory(ctx, exec);
+  } else {
+    const expanded = expandHome(dir);
+    resolved = path.isAbsolute(expanded)
+      ? path.normalize(expanded)
+      : path.resolve(await sessionDirectory(ctx, exec), expanded);
+  }
+  lastProjectDir = resolved;
+  return resolved;
 }
 
 async function sessionDirectory(ctx, exec) {
