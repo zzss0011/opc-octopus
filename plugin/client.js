@@ -129,8 +129,13 @@ window.__ModuleLoader__.load({
       }, children);
 
       if (error) {
-        return wrap(h('div', { title: error, style: { opacity: 0.75 } },
-          `🐙 ${zh ? '账本未接入' : 'ledger not connected'} · ${zh ? '先运行' : 'run'} opc init && opc import`));
+        const reason = String(error).replace(/\s+/g, ' ').trim().slice(0, 60);
+        const needAuth = /401|unauthorized/i.test(reason);
+        const hint = needAuth
+          ? (zh ? '刷新页面重新登录' : 'refresh the page to sign in')
+          : (zh ? '先运行 opc init && opc import' : 'run opc init && opc import');
+        return wrap(h('div', { title: String(error), style: { opacity: 0.75 } },
+          `🐙 ${zh ? '账本未接入' : 'ledger not connected'} · ${hint} · ${reason}`));
       }
       if (loading || !data) {
         return wrap(h('div', { style: { opacity: 0.6 } }, '🐙 …'));
