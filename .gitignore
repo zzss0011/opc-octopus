@@ -1,0 +1,26 @@
+# 依赖与构建产物
+node_modules/
+dist/
+build/
+*.log
+
+# 本地数据：账本、配置、导出
+.opc/
+# 插件自带的演示账本要入仓（脱敏数据）
+!plugin/demo/.opc/
+*.ledger.json
+*.ledger.jsonl
+.ledger/
+data/
+
+# 凭据：永不入仓
+.env
+.env.*
+*.pem
+*.key
+.github-token
+
+# 系统
+Thumbs.db
+.DS_Store
+desktop.ini
