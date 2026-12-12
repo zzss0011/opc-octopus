@@ -1,4 +1,4 @@
-# opc-octopus-dsh — a DeepSeek Harness plugin for the local OPC ledger
+# opc-octopus — a DeepSeek Harness plugin for the local OPC ledger
 
 A Host-only DSH bundle that exposes the local OPC spend ledger as two **read-only** tools:
 `opc_status` and `opc_report`. It answers "what did I spend today, how much is left this
@@ -12,6 +12,25 @@ month, and how long will the balance last?" without leaving the conversation.
 | `opc_report` | `month?`, `dir?` | The monthly markdown report (same content as `opc report`) plus a one-line data-source footer. |
 
 Both tools only read files. They never write, never start a process, and never use the network.
+
+## The bill chip (v0.2)
+
+The plugin also ships a browser half (`client.js`) that puts one line **under the composer**:
+
+```
+● 本月 ¥34.64/¥200.00 · 今天 ¥7.42 · 3.4 天 ▸
+```
+
+Click it to expand: monthly budget progress, today's spend, balance and runway, warnings, and the
+product-line ranking with bars. It refreshes every 60 seconds and reads the same two files.
+
+The browser half loads data from a same-origin read-only route registered by the Host half:
+
+- `GET /plugins/opc/status` → JSON snapshot (same numbers as `opc_status`)
+- `GET /plugins/opc/report?month=YYYY-MM&lang=zh|en` → the markdown letter
+
+Both routes accept `?dir=<project>`; without it they use the Host process working directory.
+If `.opc/` is missing the chip renders an actionable hint instead of an empty box.
 
 ## Requirements
 
@@ -139,7 +158,7 @@ Apache-2.0.
 
 ---
 
-# opc-octopus-dsh — 本地 OPC 账本的 DeepSeek Harness 插件
+# opc-octopus — 本地 OPC 账本的 DeepSeek Harness 插件
 
 一个 Host-only 的 DSH 插件包，把本地 OPC 账本变成两个**只读**工具：`opc_status` 和
 `opc_report`。不用离开对话，就能知道今天花了多少、本月还剩多少、余额还能撑几天。
@@ -152,6 +171,23 @@ Apache-2.0.
 | `opc_report` | `month?`、`dir?` | markdown 月报（与 `opc report` 同源），末尾附一行数据来源。 |
 
 两个工具都只读文件：不写文件、不启动进程、不联网。
+
+## 输入框下方的账单条（v0.2）
+
+插件还带一个浏览器端（`client.js`），在**输入框正下方**常驻一行：
+
+```
+● 本月 ¥34.64/¥200.00 · 今天 ¥7.42 · 3.4 天 ▸
+```
+
+点开看：月度预算进度、今天花费、余额与可用天数、告警、产品线花费排行（带占比条）。每 60 秒刷新，读的还是那两个文件。
+
+浏览器端的数据来自 Host 端注册的同源只读路由：
+
+- `GET /plugins/opc/status` → JSON 快照（与 `opc_status` 同一份数字）
+- `GET /plugins/opc/report?month=YYYY-MM&lang=zh|en` → markdown 月报
+
+两个路由都接受 `?dir=<项目目录>`；不传时用 Host 进程的工作目录。`.opc/` 不存在时，账单条显示可操作的提示，而不是空白。
 
 ## 前置条件
 
