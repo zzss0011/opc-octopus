@@ -34,30 +34,22 @@
 | 还能撑几天 | 月底才发现余额 | 每天一个数：**余额 ÷ 日均** |
 | 该砍谁 | 列出所有会话 | 一封月报，**只回答该砍谁** |
 
-### 30 秒上手
+### 30 秒上手（真账，不是样例）
 
 不需要数据库、不需要服务、不需要 API key。数据是本地的一个 JSON 文件。
 
 ```bash
 git clone https://github.com/zzss0011/opc-octopus && cd opc-octopus
 
-node bin/opc.js init                          # 生成 .opc/config.json（额度、产品线）
-node bin/opc.js import --from <账单.json>      # 从本地账本导入一次（可对 DSH 账本）
-node bin/opc.js report                        # 出月报（markdown）
-node bin/opc.js status                        # 每天看一眼的那一行
+node bin/opc.js init     # 自动导入本机 DSH 账本 → 真实数字（找不到才建空账本）
+node bin/opc.js status   # 今天花了多少（5 秒）
+node bin/opc.js report   # 出月报（markdown）
 ```
 
-Windows 上没有 Node 也能先看效果——它借用 DeepSeek Harness 自带的运行时，跑脱敏样例：
+用别的工作台？`opc init --from <账本.json>`；有供应商 CSV？`opc import --csv <账单.csv>`；
+不想自动导？`opc init --no-import`。
 
-```bat
-scripts\demo.cmd
-```
-
-macOS / Linux：
-
-```bash
-bash scripts/demo.sh
-```
+只想先离线看一眼效果（脱敏样例，不碰你的真实数据）：Windows `scripts\demo.cmd`，macOS / Linux `bash scripts/demo.sh`。
 
 ### 它长什么样
 
@@ -179,30 +171,23 @@ You can already see that. What's missing is the judgment behind the number:
 | How long the runway is | You notice the balance at month-end | One number a day: **balance ÷ daily average** |
 | What to cut | A list of every session | One monthly letter, **that answers what to cut** |
 
-### 30-second start
+### 30-second start (real numbers, not a sample)
 
 No database, no service, no API key. Your data is one JSON file on your machine.
 
 ```bash
 git clone https://github.com/zzss0011/opc-octopus && cd opc-octopus
 
-node bin/opc.js init                          # creates .opc/config.json (budget, product lines)
-node bin/opc.js import --from <ledger.json>    # import once from a local ledger (DSH format supported)
-node bin/opc.js report                         # the monthly letter (markdown)
-node bin/opc.js status                         # the one line you read every day
+node bin/opc.js init     # imports the local DSH ledger → real numbers (empty ledger only if none)
+node bin/opc.js status   # what you spent today (5 seconds)
+node bin/opc.js report   # the monthly letter (markdown)
 ```
 
-No Node installed? On Windows the demo borrows the runtime that ships with DeepSeek Harness and runs the anonymised sample:
+Different workbench? `opc init --from <ledger.json>`. Have a vendor CSV? `opc import --csv <bill.csv>`.
+Want no import at all? `opc init --no-import`.
 
-```bat
-scripts\demo.cmd
-```
-
-macOS / Linux:
-
-```bash
-bash scripts/demo.sh
-```
+Just want an offline look first (anonymised sample, never touches your data)? Windows `scripts\demo.cmd`,
+macOS / Linux `bash scripts/demo.sh`.
 
 ### What it looks like
 
