@@ -1,21 +1,23 @@
 {
   "name": "opc-octopus",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "OPC 八爪鱼 · 一人公司的 AI 账本：每一次调用都值钱、都归到产品线、都有上限",
   "type": "module",
   "bin": { "opc": "./bin/opc.js" },
   "exports": {
     ".": "./src/index.js",
     "./report": "./src/report.js",
+    "./reconcile": "./src/reconcile.js",
+    "./csv": "./src/csv.js",
     "./import": "./src/import-dsh.js"
   },
-  "files": ["bin", "src", "docs", "examples", "README.md", "LICENSE"],
+  "files": ["bin", "src", "docs", "examples", "README.md", "CHANGELOG.md", "LICENSE"],
   "engines": { "node": ">=18" },
   "scripts": {
     "test": "node --test test/",
     "demo": "node bin/opc.js report --ledger examples/sample-ledger.json --config examples/sample-config.json"
   },
-  "keywords": ["opc", "ai", "cost", "ledger", "accounting", "token"],
+  "keywords": ["opc", "ai", "cost", "ledger", "accounting", "token", "reconcile"],
   "repository": { "type": "git", "url": "git+https://github.com/zzss0011/opc-octopus.git" },
   "homepage": "https://github.com/zzss0011/opc-octopus#readme",
   "license": "Apache-2.0"
