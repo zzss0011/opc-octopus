@@ -36,20 +36,27 @@ If `.opc/` is missing the chip renders an actionable hint instead of an empty bo
 
 - DeepSeek Harness desktop with plugin support.
 - Node.js 18+ (DSH ships its own runtime; nothing to install).
-- The `opc-octopus` core library at `../src/index.js` **relative to this package**, i.e. install
-  the plugin from the repository instead of copying `plugin/` somewhere else. A local-directory
-  install links the checkout, so the relative import resolves. If the folder is moved away from
-  the repository the tools stay registered but answer with a clear "core library not found" error.
+- The `opc-octopus` core library, resolved one of two ways:
+  - **Linked checkout** (the supported local mode): the plugin directory is linked to the
+    repository, so `../src/index.js` resolves. Install with a `link:` target, not a copy.
+  - **Published package**: `dsh plugin add opc-octopus-dsh` installs `opc-octopus` as a
+    dependency and the loader imports it by package name.
+  If neither resolves, the two tools stay registered and answer with a clear "core library not
+  found" message instead of failing the bundle.
 - A project whose ledger was already created: run `opc init` and `opc import` there first.
 
 ## Install
 
-### Plugin Manager (recommended for this repository)
+### Plugin Manager (linked checkout — recommended for this repository)
 
 1. Open **Settings → Plugins** (or the Plugins panel).
-2. Choose **Add plugin → local directory**.
-3. Select `<path-to-opc-octopus>/plugin`.
+2. Choose **Add plugin → local directory** and point it at `<path-to-opc-octopus>/plugin`.
+3. Make sure the install is a **link**, not a copy. With the plugin-manager API that is
+   `install_bundle` with target `link:<path-to-opc-octopus>/plugin`; a plain path target is copied
+   into the profile and cannot see `../src/`.
 4. Confirm the bundle **OPC ledger** appears in the list and the two tools are available.
+5. If you replaced an already installed copy, restart DSH — the previous JavaScript stays in the
+   process module cache until then.
 
 There is no build step, no dependency install, and no install script. A new bundle can activate
 through HMR; replacing an already installed package requires a restart to load the new JavaScript.
